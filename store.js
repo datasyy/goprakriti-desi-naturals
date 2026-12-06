@@ -19,12 +19,12 @@
       free: 'Free', cod: 'Cash or UPI on delivery', codHint: 'Pay at your door: cash or any UPI app', placing: 'Placing your order…',
       min: 'Minimum order', loadFail: 'Products could not be loaded. Please refresh, or order on WhatsApp.',
       all: 'All', search: 'Search products', none: 'No products match. Try another word.', items: 'products', item: 'product', size: 'Size',
-      allProducts: 'All products', category: 'Category', seeAll: 'See all', findCat: 'Find a category' },
+      allProducts: 'All products', other: 'Other', category: 'Category', seeAll: 'See all', findCat: 'Find a category' },
     te: { add: 'జోడించండి', added: 'జోడించాం', out: 'స్టాక్ లేదు', empty: 'మీ బుట్ట ఖాళీగా ఉంది.', shop: 'ఉత్పత్తులు చూడండి', remove: 'తీసివేయండి',
       free: 'ఉచితం', cod: 'డెలివరీ సమయంలో నగదు లేదా UPI', codHint: 'ఇంటి దగ్గర చెల్లించండి: నగదు లేదా ఏదైనా UPI', placing: 'మీ ఆర్డర్ పంపుతున్నాం…',
       min: 'కనీస ఆర్డర్', loadFail: 'ఉత్పత్తులు లోడ్ కాలేదు. పేజీ రిఫ్రెష్ చేయండి లేదా వాట్సాప్‌లో ఆర్డర్ చేయండి.',
       all: 'అన్నీ', search: 'ఉత్పత్తులు వెతకండి', none: 'ఏమీ దొరకలేదు. వేరే పదం ప్రయత్నించండి.', items: 'ఉత్పత్తులు', item: 'ఉత్పత్తి', size: 'పరిమాణం',
-      allProducts: 'అన్ని ఉత్పత్తులు', category: 'విభాగం', seeAll: 'అన్నీ చూడండి', findCat: 'విభాగం వెతకండి' }
+      allProducts: 'అన్ని ఉత్పత్తులు', other: 'ఇతరాలు', category: 'విభాగం', seeAll: 'అన్నీ చూడండి', findCat: 'విభాగం వెతకండి' }
   };
   function lang() { return store('gp-lang') === 'te' ? 'te' : 'en'; }
   function rupees(n) { return '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
@@ -57,24 +57,25 @@
   }
 
   /* The same product in several sizes (Kankrej ghee 250 g / 500 g) is one card with size buttons. */
-  var CAT_ORDER = ['A2 cow ghee', 'Honey', 'Desi rice', 'Millets', 'Rava', 'Flours', 'Desi rice poha', 'Pulses', 'Healthy mixes',
-    'Oils', 'Spices', 'Turmeric', 'Dry fruits', 'Pops', 'Natural specials', 'Panchagavya', 'Herbal care'];
+  /* Categories and their order are set by the shop in DATASYY (Digital Book → Products → Categories). */
+  var CAT_ORDER = [];
   function catRank(c) { var i = CAT_ORDER.indexOf(c); return i < 0 ? 999 : i; }
   function groups(products) {
     var by = {}, list = [];
     products.forEach(function (p) {
       var k = (p.category || '') + '|' + p.name.toLowerCase();
-      if (!by[k]) { by[k] = { name: p.name, category: p.category || '', description: p.description || '', image: '', sizes: [] }; list.push(by[k]); }
+      if (!by[k]) { by[k] = { name: p.name, category: p.category || '', description: p.description || '', image: '', featured: false, sizes: [] }; list.push(by[k]); }
       var g = by[k];
       g.sizes.push(p);
       if (!g.image && safeImg(p.image)) g.image = safeImg(p.image);
+      if (p.featured) g.featured = true;
       if (!g.description && p.description) g.description = p.description;
     });
     list.forEach(function (g) {
       g.sizes.sort(function (a, b) { return a.price - b.price; });
       g.inStock = g.sizes.some(function (x) { return x.in_stock; });
     });
-    return list.sort(function (a, b) { return catRank(a.category) - catRank(b.category) || (a.category < b.category ? -1 : a.category > b.category ? 1 : 0) || a.name.localeCompare(b.name); });
+    return list.sort(function (a, b) { return catRank(a.category) - catRank(b.category) || a.name.localeCompare(b.name); });
   }
   function firstSize(g) { return g.sizes.filter(function (x) { return x.in_stock; })[0] || g.sizes[0]; }
   function sizeButtons(g, sel) {
@@ -107,32 +108,34 @@
       '</div><div data-buy style="padding:16px 20px 20px;margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px">' +
       priceHtml(p, true) + addButton(p, l) + '</div></article>';
   }
-  /* GoPrakriti's home-page picks (by name); products with a photo come first, then these, then one per category. */
-  var FEATURED = ['kankrej cow ghee', 'forest wild raw honey', 'shree krishna leelalu', 'korralu (foxtail millets)', 'peanut oil',
-    'kasturi turmeric', 'instant dosa mix', 'rose gulakhand'];
-  var PICK_CATS = ['A2 cow ghee', 'Honey', 'Desi rice', 'Millets', 'Oils', 'Turmeric', 'Panchagavya', 'Herbal care', 'Pulses', 'Spices'];
+  /* Home page: the products the shop ticked "Feature on home page"; if none, the first products in the shop's order. */
   function picks(list, n) {
-    var withPhoto = list.filter(function (g) { return g.image && g.inStock; }), out = withPhoto.slice(0, n);
-    FEATURED.forEach(function (name) {
-      var g = list.filter(function (x) { return x.name.toLowerCase() === name && x.inStock; })[0];
-      if (g && out.length < n && out.indexOf(g) < 0) out.push(g);
-    });
-    PICK_CATS.forEach(function (c) {
-      if (out.length >= n) return;
-      if (out.some(function (g) { return g.category === c; })) return;
-      var g = list.filter(function (x) { return x.category === c && x.inStock; })[0];
-      if (g) out.push(g);
-    });
-    list.forEach(function (g) { if (out.length < n && g.inStock && out.indexOf(g) < 0) out.push(g); });
+    var out = list.filter(function (g) { return g.featured && g.inStock; }).slice(0, n);
+    if (!out.length) out = list.filter(function (g) { return g.inStock; }).slice(0, n);
     return out;
   }
   var allGroups = [];
   function renderGrids(data) {
+    CAT_ORDER = Array.isArray(data.categories) ? data.categories : [];
     allGroups = groups(data.products);
+    renderCatTiles();
     document.querySelectorAll('[data-store-grid]').forEach(function (g) {
       if (!allGroups.length) return;
       var l = g.getAttribute('data-store-grid') === 'te' ? 'te' : 'en';
       g.innerHTML = picks(allGroups, Number(g.getAttribute('data-limit')) || 8).map(function (x) { return card(x, l); }).join('');
+    });
+  }
+
+  /* Home page "Shop by category" tiles: the shop's categories with product counts. */
+  function renderCatTiles() {
+    document.querySelectorAll('[data-store-cats]').forEach(function (box) {
+      var l = box.getAttribute('data-store-cats') === 'te' ? 'te' : 'en', t = T[l], counts = {}, cats = [];
+      allGroups.forEach(function (g) { if (g.category) { if (!counts[g.category]) cats.push(g.category); counts[g.category] = (counts[g.category] || 0) + 1; } });
+      if (!cats.length) return;
+      box.innerHTML = cats.map(function (c) {
+        return '<a href="shop.html?c=' + encodeURIComponent(c) + '" style="display:flex;flex-direction:column;gap:6px;text-decoration:none;color:#2A1F14;background:#F3E7D3;border-radius:20px;padding:20px">' +
+          '<span class="en" style="font-size:20px">' + esc(c) + '</span><span style="font-size:13px;color:#4E3F2F">' + counts[c] + ' ' + (counts[c] === 1 ? t.item : t.items) + '</span></a>';
+      }).join('');
     });
   }
 
@@ -185,7 +188,7 @@
       order.forEach(function (c) {
         var list = by[c], more = limit && list.length > ALL_LIMIT;
         html += '<section style="margin:0 0 32px"><div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 12px">' +
-          '<h2 class="en" style="margin:0;font-size:26px">' + esc(c || t.allProducts) + ' <span style="font:600 14px Mulish,sans-serif;color:#6B5A47">' + list.length + ' ' + (list.length === 1 ? t.item : t.items) + '</span></h2>' +
+          '<h2 class="en" style="margin:0;font-size:26px">' + esc(c || t.other) + ' <span style="font:600 14px Mulish,sans-serif;color:#6B5A47">' + list.length + ' ' + (list.length === 1 ? t.item : t.items) + '</span></h2>' +
           (more ? '<button type="button" data-cat="' + esc(c) + '" style="background:none;border:0;padding:8px 0;cursor:pointer;color:#B4531A;font:700 15px Mulish,sans-serif">' + t.seeAll + ' ' + list.length + ' →</button>' : '') + '</div>' +
           '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">' +
           (more ? list.slice(0, ALL_LIMIT) : list).map(function (g) { return row(g, l); }).join('') + '</div></section>';
