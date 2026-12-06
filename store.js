@@ -18,12 +18,12 @@
     en: { add: 'Add', added: 'Added', out: 'Out of stock', empty: 'Your basket is empty.', shop: 'See the products', remove: 'Remove',
       free: 'Free', cod: 'Cash or UPI on delivery', codHint: 'Pay at your door: cash or any UPI app', placing: 'Placing your order…',
       min: 'Minimum order', loadFail: 'Products could not be loaded. Please refresh, or order on WhatsApp.',
-      all: 'All', search: 'Search products', none: 'No products match. Try another word.', items: 'products', size: 'Size',
+      all: 'All', search: 'Search products', none: 'No products match. Try another word.', items: 'products', item: 'product', size: 'Size',
       allProducts: 'All products', category: 'Category', seeAll: 'See all', findCat: 'Find a category' },
     te: { add: 'జోడించండి', added: 'జోడించాం', out: 'స్టాక్ లేదు', empty: 'మీ బుట్ట ఖాళీగా ఉంది.', shop: 'ఉత్పత్తులు చూడండి', remove: 'తీసివేయండి',
       free: 'ఉచితం', cod: 'డెలివరీ సమయంలో నగదు లేదా UPI', codHint: 'ఇంటి దగ్గర చెల్లించండి: నగదు లేదా ఏదైనా UPI', placing: 'మీ ఆర్డర్ పంపుతున్నాం…',
       min: 'కనీస ఆర్డర్', loadFail: 'ఉత్పత్తులు లోడ్ కాలేదు. పేజీ రిఫ్రెష్ చేయండి లేదా వాట్సాప్‌లో ఆర్డర్ చేయండి.',
-      all: 'అన్నీ', search: 'ఉత్పత్తులు వెతకండి', none: 'ఏమీ దొరకలేదు. వేరే పదం ప్రయత్నించండి.', items: 'ఉత్పత్తులు', size: 'పరిమాణం',
+      all: 'అన్నీ', search: 'ఉత్పత్తులు వెతకండి', none: 'ఏమీ దొరకలేదు. వేరే పదం ప్రయత్నించండి.', items: 'ఉత్పత్తులు', item: 'ఉత్పత్తి', size: 'పరిమాణం',
       allProducts: 'అన్ని ఉత్పత్తులు', category: 'విభాగం', seeAll: 'అన్నీ చూడండి', findCat: 'విభాగం వెతకండి' }
   };
   function lang() { return store('gp-lang') === 'te' ? 'te' : 'en'; }
@@ -185,7 +185,7 @@
       order.forEach(function (c) {
         var list = by[c], more = limit && list.length > ALL_LIMIT;
         html += '<section style="margin:0 0 32px"><div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 12px">' +
-          '<h2 class="en" style="margin:0;font-size:26px">' + esc(c || t.allProducts) + ' <span style="font:600 14px Mulish,sans-serif;color:#6B5A47">' + list.length + ' ' + t.items + '</span></h2>' +
+          '<h2 class="en" style="margin:0;font-size:26px">' + esc(c || t.allProducts) + ' <span style="font:600 14px Mulish,sans-serif;color:#6B5A47">' + list.length + ' ' + (list.length === 1 ? t.item : t.items) + '</span></h2>' +
           (more ? '<button type="button" data-cat="' + esc(c) + '" style="background:none;border:0;padding:8px 0;cursor:pointer;color:#B4531A;font:700 15px Mulish,sans-serif">' + t.seeAll + ' ' + list.length + ' →</button>' : '') + '</div>' +
           '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">' +
           (more ? list.slice(0, ALL_LIMIT) : list).map(function (g) { return row(g, l); }).join('') + '</div></section>';
