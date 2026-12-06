@@ -97,8 +97,7 @@
   function card(g, l) {
     var p = firstSize(g);
     return '<article data-group style="background:#fff;border:1px solid #E8DAC3;border-radius:20px;overflow:hidden;display:flex;flex-direction:column' + (g.inStock ? '' : ';opacity:.6') + '">' +
-      (g.image ? '<img src="' + esc(g.image) + '" alt="' + esc(g.name) + '" loading="lazy" style="width:100%;height:220px;object-fit:cover;display:block">'
-               : '<div class="ph" style="height:140px" aria-hidden="true"></div>') +
+      (g.image ? '<img src="' + esc(g.image) + '" alt="' + esc(g.name) + '" loading="lazy" style="width:100%;height:220px;object-fit:cover;display:block">' : '') +
       '<div style="padding:20px 20px 0">' + chip(g.category) +
       '<h3 class="en" style="margin:12px 0 0;font-size:22px">' + esc(g.name) + '</h3>' +
       (g.description ? '<p style="margin:8px 0 0;font-size:14px;font-style:italic;color:#6B5A47;line-height:1.5">' + esc(g.description) + '</p>' : '') +
@@ -106,9 +105,16 @@
       '</div><div data-buy style="padding:16px 20px 20px;margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px">' +
       priceHtml(p, true) + addButton(p, l) + '</div></article>';
   }
+  /* GoPrakriti's home-page picks (by name); products with a photo come first, then these, then one per category. */
+  var FEATURED = ['kankrej cow ghee', 'forest wild raw honey', 'shree krishna leelalu', 'korralu (foxtail millets)', 'peanut oil',
+    'kasturi turmeric', 'instant dosa mix', 'rose gulakhand'];
   var PICK_CATS = ['A2 cow ghee', 'Honey', 'Desi rice', 'Millets', 'Oils', 'Turmeric', 'Panchagavya', 'Herbal care', 'Pulses', 'Spices'];
   function picks(list, n) {
     var withPhoto = list.filter(function (g) { return g.image && g.inStock; }), out = withPhoto.slice(0, n);
+    FEATURED.forEach(function (name) {
+      var g = list.filter(function (x) { return x.name.toLowerCase() === name && x.inStock; })[0];
+      if (g && out.length < n && out.indexOf(g) < 0) out.push(g);
+    });
     PICK_CATS.forEach(function (c) {
       if (out.length >= n) return;
       if (out.some(function (g) { return g.category === c; })) return;
