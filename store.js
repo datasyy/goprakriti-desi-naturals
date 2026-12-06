@@ -19,12 +19,18 @@
       free: 'Free', cod: 'Cash or UPI on delivery', codHint: 'Pay at your door: cash or any UPI app', placing: 'Placing your order…',
       min: 'Minimum order', loadFail: 'Products could not be loaded. Please refresh, or order on WhatsApp.',
       all: 'All', search: 'Search products', none: 'No products match. Try another word.', items: 'products', item: 'product', size: 'Size',
-      allProducts: 'All products', other: 'Other', category: 'Category', seeAll: 'See all', findCat: 'Find a category' },
+      allProducts: 'All products', other: 'Other', category: 'Category', seeAll: 'See all', findCat: 'Find a category',
+      home: 'Home', shopT: 'Shop', more: 'More', moreIn: 'More in {0}', notFound: 'This category is not on our shelves right now. Choose another one below.',
+      results: 'Results for “{0}”', delivery: 'Delivery {0}', freeDel: 'Free delivery', minOrder: 'Minimum order {0}', waAny: 'Order on WhatsApp anytime', hello: 'Namaskaram!',
+      grows: 'Grows', farmersSoon: 'Our farmers’ stories are being added. Every pack’s QR code shows the farmers it came from.', giftsSoon: 'New gift boxes are being packed. Ask us on WhatsApp for this festival’s boxes.', products: '{0} products', product1: '1 product' },
     te: { add: 'జోడించండి', added: 'జోడించాం', out: 'స్టాక్ లేదు', empty: 'మీ బుట్ట ఖాళీగా ఉంది.', shop: 'ఉత్పత్తులు చూడండి', remove: 'తీసివేయండి',
       free: 'ఉచితం', cod: 'డెలివరీ సమయంలో నగదు లేదా UPI', codHint: 'ఇంటి దగ్గర చెల్లించండి: నగదు లేదా ఏదైనా UPI', placing: 'మీ ఆర్డర్ పంపుతున్నాం…',
       min: 'కనీస ఆర్డర్', loadFail: 'ఉత్పత్తులు లోడ్ కాలేదు. పేజీ రిఫ్రెష్ చేయండి లేదా వాట్సాప్‌లో ఆర్డర్ చేయండి.',
       all: 'అన్నీ', search: 'ఉత్పత్తులు వెతకండి', none: 'ఏమీ దొరకలేదు. వేరే పదం ప్రయత్నించండి.', items: 'ఉత్పత్తులు', item: 'ఉత్పత్తి', size: 'పరిమాణం',
-      allProducts: 'అన్ని ఉత్పత్తులు', other: 'ఇతరాలు', category: 'విభాగం', seeAll: 'అన్నీ చూడండి', findCat: 'విభాగం వెతకండి' }
+      allProducts: 'అన్ని ఉత్పత్తులు', other: 'ఇతరాలు', category: 'విభాగం', seeAll: 'అన్నీ చూడండి', findCat: 'విభాగం వెతకండి',
+      home: 'హోమ్', shopT: 'ఉత్పత్తులు', more: 'మరిన్ని', moreIn: '{0}లో మరిన్ని', notFound: 'ఈ విభాగం ప్రస్తుతం అందుబాటులో లేదు. కింద వేరొకటి ఎంచుకోండి.',
+      results: '“{0}” కోసం ఫలితాలు', delivery: 'డెలివరీ {0}', freeDel: 'ఉచిత డెలివరీ', minOrder: 'కనీస ఆర్డర్ {0}', waAny: 'వాట్సాప్‌లో ఎప్పుడైనా ఆర్డర్ చేయండి', hello: 'నమస్కారం!',
+      grows: 'పండిస్తారు', farmersSoon: 'మా రైతుల కథలు త్వరలో. ప్రతి ప్యాక్‌పై QR కోడ్ అది ఏ రైతుల నుండి వచ్చిందో చూపిస్తుంది.', giftsSoon: 'కొత్త కానుక పెట్టెలు సిద్ధమవుతున్నాయి. ఈ పండుగ పెట్టెల కోసం వాట్సాప్‌లో అడగండి.', products: '{0} ఉత్పత్తులు', product1: '1 ఉత్పత్తి' }
   };
   function lang() { return store('gp-lang') === 'te' ? 'te' : 'en'; }
   function rupees(n) { return '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
@@ -118,7 +124,7 @@
   function renderGrids(data) {
     CAT_ORDER = Array.isArray(data.categories) ? data.categories : [];
     allGroups = groups(data.products);
-    renderCatTiles();
+    renderMenus(data); renderStrip(data); renderGroupTiles(); renderFarmers(data); renderGifts(); renderCatLinks();
     document.querySelectorAll('[data-store-grid]').forEach(function (g) {
       if (!allGroups.length) return;
       var l = g.getAttribute('data-store-grid') === 'te' ? 'te' : 'en';
@@ -126,24 +132,78 @@
     });
   }
 
-  /* Home page "Shop by category" tiles: the shop's categories with product counts. */
-  function renderCatTiles() {
-    document.querySelectorAll('[data-store-cats]').forEach(function (box) {
-      var l = box.getAttribute('data-store-cats') === 'te' ? 'te' : 'en', t = T[l], counts = {}, cats = [];
-      allGroups.forEach(function (g) { if (g.category) { if (!counts[g.category]) cats.push(g.category); counts[g.category] = (counts[g.category] || 0) + 1; } });
+  /* Menus, Shop page, farmers and gifts. Categories, their menu groups and order are set by the shop in DATASYY
+     (Digital Book → Stock → Categories). */
+  function fmt(s, a) { return String(s).replace('{0}', a); }
+  function langOf(el) { return (el.closest('[data-lang]') || document.documentElement).getAttribute('data-lang') === 'te' ? 'te' : 'en'; }
+  function slug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9ఀ-౿]+/g, '-').replace(/^-|-$/g, '') || 'more'; }
+  function catHref(c) { return 'shop.html?c=' + encodeURIComponent(c).replace(/%20/g, '+'); }
+  function isGift(c) { return /gift|కానుక/i.test(c || ''); }
+  var menuGroups = [];
+  function buildGroups(data) {
+    var counts = {}, img = {};
+    allGroups.forEach(function (g) { counts[g.category] = (counts[g.category] || 0) + 1; if (!img[g.category] && g.image) img[g.category] = g.image; });
+    var list = Array.isArray(data.groups) && data.groups.length ? data.groups : [{ name: '', categories: CAT_ORDER }];
+    var named = [], rest = null;
+    list.forEach(function (g) {
+      var cats = (g.categories || []).filter(function (c) { return counts[c]; }).map(function (c) { return { name: c, n: counts[c], img: img[c] || '' }; });
       if (!cats.length) return;
-      box.innerHTML = cats.map(function (c) {
-        return '<a href="shop.html?c=' + encodeURIComponent(c) + '" style="display:flex;flex-direction:column;gap:6px;text-decoration:none;color:#2A1F14;background:#F3E7D3;border-radius:20px;padding:20px">' +
-          '<span class="en" style="font-size:20px">' + esc(c) + '</span><span style="font-size:13px;color:#4E3F2F">' + counts[c] + ' ' + (counts[c] === 1 ? t.item : t.items) + '</span></a>';
+      var x = { name: g.name || '', cats: cats, n: cats.reduce(function (s, c) { return s + c.n; }, 0) };
+      if (x.name) named.push(x); else rest = x;
+    });
+    if (rest) named.push(rest);
+    menuGroups = named;
+  }
+  function groupName(g, t) { return g.name || (menuGroups.length > 1 ? t.more : t.allProducts); }
+  function groupOf(cat) { return menuGroups.filter(function (g) { return g.cats.some(function (c) { return c.name === cat; }); })[0]; }
+  function menuHtml(t) {
+    return menuGroups.map(function (g) {
+      return '<div class="mg"><h3><a href="shop.html#g-' + slug(g.name) + '">' + esc(groupName(g, t)) + '</a></h3>' +
+        g.cats.map(function (c) { return '<a class="c" href="' + catHref(c.name) + '">' + esc(c.name) + '<span>' + c.n + '</span></a>'; }).join('') + '</div>';
+    }).join('');
+  }
+  function renderMenus(data) {
+    buildGroups(data);
+    if (!menuGroups.length) return;
+    document.querySelectorAll('[data-shop-menu],[data-shop-menu-m]').forEach(function (box) { box.innerHTML = menuHtml(T[langOf(box)]); });
+  }
+  function renderStrip(data) {
+    document.querySelectorAll('[data-strip]').forEach(function (el) {
+      var t = T[el.getAttribute('data-strip') === 'te' ? 'te' : 'en'], bits = [t.hello];
+      var d = Number(data.delivery_charge || 0), m = Number(data.min_order || 0);
+      bits.push(d > 0 ? fmt(t.delivery, rupees(d)) : t.freeDel);
+      if (m > 0) bits.push(fmt(t.minOrder, rupees(m)));
+      bits.push(t.waAny);
+      el.innerHTML = '<span class="sloka" style="font-size:15px">ఓం</span>&nbsp; ' + esc(bits.join(' · '));
+    });
+  }
+  function count1(n, t) { return n === 1 ? t.product1 : fmt(t.products, n); }
+  function tile(href, title, sub, img) {
+    return '<a class="tile' + (img ? '' : ' tile-text') + '" href="' + href + '">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy">' : '') +
+      '<b>' + esc(title) + '</b><span>' + esc(sub) + '</span></a>';
+  }
+  /* Home page: one tile per menu group. */
+  function renderGroupTiles() {
+    document.querySelectorAll('[data-store-groups]').forEach(function (box) {
+      if (!menuGroups.length) return;
+      var t = T[langOf(box)];
+      box.innerHTML = menuGroups.map(function (g) {
+        var img = ''; g.cats.forEach(function (c) { if (!img && c.img) img = c.img; });
+        return tile('shop.html#g-' + slug(g.name), groupName(g, t), g.cats.map(function (c) { return c.name; }).join(', '), img);
       }).join('');
     });
   }
+  /* Dosha and Gyaan pages: hide links to categories the shop does not have now. */
+  function renderCatLinks() {
+    if (!allGroups.length) return;
+    document.querySelectorAll('[data-cat-link]').forEach(function (a) { a.hidden = !groupOf(a.getAttribute('data-cat-link')); });
+  }
 
-  /* Shop page: category chips, search, compact rows grouped by category. */
+  /* Shop page: no category → the menu (groups with category tiles); ?c=X → that category; search → results. */
   function row(g, l) {
     var p = firstSize(g);
     return '<article data-group style="display:flex;gap:14px;background:#fff;border:1px solid #E8DAC3;border-radius:16px;padding:12px' + (g.inStock ? '' : ';opacity:.6') + '">' +
-      (g.image ? '<img src="' + esc(g.image) + '" alt="" loading="lazy" style="width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none">' : '') +
+      (g.image ? '<img src="' + esc(g.image) + '" alt="" loading="lazy" style="width:80px;height:80px;border-radius:12px;object-fit:cover;flex:none">' : '') +
       '<div style="flex:1;min-width:0;display:flex;flex-direction:column">' +
       '<h3 class="en" style="margin:0;font-size:18px;line-height:1.3">' + esc(g.name) + '</h3>' +
       (g.description ? '<p style="margin:2px 0 0;font-size:13px;color:#6B5A47;line-height:1.4">' + esc(g.description) + '</p>' : '') +
@@ -151,60 +211,58 @@
       '<div data-buy style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px">' + priceHtml(p, false) + addButton(p, l) + '</div>' +
       '</div></article>';
   }
-  var shopState = { cat: '', q: '', cq: '' };
-  var ALL_LIMIT = 4;
+  var shopState = { cat: '', q: '' };
   function matches(g) {
     var q = shopState.q.toLowerCase();
     return !q || (g.name + ' ' + g.description + ' ' + g.category).toLowerCase().indexOf(q) >= 0;
   }
-  function catRows(cats, counts, total, t, filter) {
-    var f = (filter || '').toLowerCase();
-    var rows = [{ c: '', label: t.allProducts, n: total }].concat(cats.map(function (c) { return { c: c, label: c, n: counts[c] || 0 }; }))
-      .filter(function (r) { return !f || !r.c || r.label.toLowerCase().indexOf(f) >= 0; });
-    return rows.map(function (r) {
-      var on = shopState.cat === r.c;
-      return '<button type="button" data-cat="' + esc(r.c) + '" aria-pressed="' + on + '" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;min-height:42px;padding:0 12px;border:0;border-radius:10px;cursor:pointer;text-align:left;font:' + (on ? 700 : 600) + ' 15px Mulish,\'Noto Sans Telugu\',sans-serif;background:' + (on ? '#B4531A;color:#fff' : 'transparent;color:#2A1F14') + (r.n ? '' : ';opacity:.5') + '">' +
-        '<span>' + esc(r.label) + '</span><span style="font-weight:600;font-size:13px;color:' + (on ? '#fff' : '#6B5A47') + '">' + r.n + '</span></button>';
+  function crumbs(box, t, parts) {
+    box.querySelectorAll('[data-crumbs]').forEach(function (el) {
+      el.innerHTML = '<a href="index.html">' + esc(t.home) + '</a>' + parts.map(function (p) {
+        return '<span aria-hidden="true">›</span>' + (p[1] ? '<a href="' + p[1] + '">' + esc(p[0]) + '</a>' : '<span aria-current="page">' + esc(p[0]) + '</span>');
+      }).join('');
+    });
+  }
+  function menuView(t, note) {
+    return (note ? '<p role="status" style="margin:0 0 20px;color:#8A3E12">' + esc(note) + '</p>' : '') + menuGroups.map(function (g) {
+      return '<section id="g-' + slug(g.name) + '" style="margin:0 0 36px;scroll-margin-top:90px"><h2 class="en" style="margin:0 0 12px;font-size:26px">' + esc(groupName(g, t)) +
+        ' <span style="font:600 14px Mulish,sans-serif;color:#6B5A47">' + esc(count1(g.n, t)) + '</span></h2><div class="tiles">' +
+        g.cats.map(function (c) { return tile(catHref(c.name), c.name, count1(c.n, t), c.img); }).join('') + '</div></section>';
     }).join('');
   }
   function renderShop() {
     document.querySelectorAll('[data-shop]').forEach(function (box) {
       var l = box.getAttribute('data-shop') === 'te' ? 'te' : 'en', t = T[l];
-      var cats = [], counts = {}, total = 0;
-      allGroups.forEach(function (g) {
-        if (g.category && cats.indexOf(g.category) < 0) cats.push(g.category);
-        if (matches(g)) { counts[g.category] = (counts[g.category] || 0) + 1; total++; }
-      });
-      box.querySelectorAll('[data-shop-cats]').forEach(function (el) { el.innerHTML = catRows(cats, counts, total, t, ''); });
-      box.querySelectorAll('[data-sheet-cats]').forEach(function (el) { el.innerHTML = catRows(cats, counts, total, t, shopState.cq); });
-      box.querySelectorAll('[data-side-filter]').forEach(function (el) { el.hidden = cats.length <= 20; });
-      box.querySelectorAll('[data-cat-label]').forEach(function (el) {
-        el.textContent = (shopState.cat ? t.category + ': ' + shopState.cat : t.allProducts) + ' (' + (shopState.cat ? counts[shopState.cat] || 0 : total) + ')';
-      });
-      var shown = allGroups.filter(function (g) { return (!shopState.cat || g.category === shopState.cat) && matches(g); });
-      var limit = !shopState.cat && !shopState.q;
-      var out = box.querySelector('[data-shop-list]'), html = '', order = [], by = {};
-      shown.forEach(function (g) { if (!by[g.category]) { by[g.category] = []; order.push(g.category); } by[g.category].push(g); });
-      order.forEach(function (c) {
-        var list = by[c], more = limit && list.length > ALL_LIMIT;
-        html += '<section style="margin:0 0 32px"><div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 12px">' +
-          '<h2 class="en" style="margin:0;font-size:26px">' + esc(c || t.other) + ' <span style="font:600 14px Mulish,sans-serif;color:#6B5A47">' + list.length + ' ' + (list.length === 1 ? t.item : t.items) + '</span></h2>' +
-          (more ? '<button type="button" data-cat="' + esc(c) + '" style="background:none;border:0;padding:8px 0;cursor:pointer;color:#B4531A;font:700 15px Mulish,sans-serif">' + t.seeAll + ' ' + list.length + ' →</button>' : '') + '</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">' +
-          (more ? list.slice(0, ALL_LIMIT) : list).map(function (g) { return row(g, l); }).join('') + '</div></section>';
-      });
-      out.innerHTML = shown.length ? html : '<p role="status" style="margin:12px 0;color:#4E3F2F">' + t.none + '</p>';
+      var view = box.querySelector('[data-shop-view]'), title = box.querySelector('[data-shop-title]'), sub = box.querySelector('[data-shop-sub]');
+      sub.hidden = true;
+      if (shopState.q) {
+        var found = allGroups.filter(matches);
+        title.textContent = fmt(t.results, shopState.q);
+        crumbs(box, t, [[t.shopT, 'shop.html'], [shopState.q]]);
+        view.innerHTML = found.length ? '<div class="rows">' + found.map(function (g) { return row(g, l); }).join('') + '</div>'
+          : '<p role="status" style="margin:12px 0;color:#4E3F2F">' + t.none + '</p>';
+        return;
+      }
+      var g = shopState.cat && groupOf(shopState.cat);
+      if (!g) {
+        title.textContent = t.shopT;
+        crumbs(box, t, [[t.shopT]]);
+        view.innerHTML = menuView(t, shopState.cat ? t.notFound : '');
+        if (location.hash) { var target = document.getElementById(location.hash.slice(1)); if (target && target.closest('[data-lang]') === box.closest('[data-lang]')) target.scrollIntoView(); }
+        return;
+      }
+      var list = allGroups.filter(function (x) { return x.category === shopState.cat; });
+      title.textContent = shopState.cat;
+      sub.textContent = count1(list.length, t); sub.hidden = false;
+      crumbs(box, t, [[t.shopT, 'shop.html']].concat(groupName(g, t) === shopState.cat ? [] : [[groupName(g, t), 'shop.html#g-' + slug(g.name)]]).concat([[shopState.cat]]));
+      var sibs = g.cats.length > 1 ? '<nav aria-label="' + esc(fmt(t.moreIn, groupName(g, t))) + '" class="chips">' + g.cats.map(function (c) {
+        return '<a href="' + catHref(c.name) + '"' + (c.name === shopState.cat ? ' aria-current="page"' : '') + '>' + esc(c.name) + '</a>';
+      }).join('') + '</nav>' : '';
+      view.innerHTML = sibs + '<div class="rows">' + list.map(function (x) { return row(x, l); }).join('') + '</div>';
     });
   }
-  function openSheet(box, open) {
-    var sh = box.querySelector('[data-cat-sheet]'); if (!sh) return;
-    sh.hidden = !open; document.documentElement.style.overflow = open ? 'hidden' : '';
-    if (open) { shopState.cq = ''; var f = sh.querySelector('[data-cat-filter]'); if (f) { f.value = ''; } renderShop(); if (f) f.focus(); }
-    else { var b = box.querySelector('[data-cat-open]'); if (b) b.focus(); }
-  }
   function initShop() {
-    var c = new URLSearchParams(location.search).get('c');
-    if (c && allGroups.some(function (g) { return g.category === c; })) shopState.cat = c;
+    shopState.cat = new URLSearchParams(location.search).get('c') || '';
     document.querySelectorAll('[data-shop-search]').forEach(function (i) {
       i.addEventListener('input', function () {
         shopState.q = i.value.trim();
@@ -212,26 +270,58 @@
         renderShop();
       });
     });
-    document.querySelectorAll('[data-cat-filter]').forEach(function (i) {
-      i.addEventListener('input', function () {
-        shopState.cq = i.value.trim();
-        var box = i.closest('[data-shop]'), t = T[box.getAttribute('data-shop') === 'te' ? 'te' : 'en'];
-        renderShop(); i.focus();
-      });
+    renderShop();
+  }
+
+  /* Our farmers page: only farmers who agreed to be shown (name, village, crops). */
+  function renderFarmers(data) {
+    document.querySelectorAll('[data-store-farmers]').forEach(function (box) {
+      var t = T[langOf(box)], f = Array.isArray(data.farmers) ? data.farmers : [];
+      box.innerHTML = f.length ? f.map(function (x) {
+        var crops = (x.crops || []).join(', ');
+        return '<article style="background:#fff;border:1px solid #E8DAC3;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:6px">' +
+          '<div style="width:48px;height:48px;border-radius:999px;background:#E4EEDF;color:#2E5A3B;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px" aria-hidden="true">' + esc((x.name || '?').trim().charAt(0)) + '</div>' +
+          '<h2 class="en" style="margin:6px 0 0;font-size:22px">' + esc(x.name) + '</h2>' +
+          (x.village ? '<p style="margin:0;color:#6B5A47">' + esc(x.village) + '</p>' : '') +
+          (x.farming ? '<p style="margin:0;font-size:13px;font-weight:700;color:#2E5A3B">' + esc(x.farming) + '</p>' : '') +
+          (crops ? '<p style="margin:6px 0 0;font-size:14px;color:#4E3F2F">' + esc(t.grows) + ': ' + esc(crops) + '</p>' : '') + '</article>';
+      }).join('') : '<p style="margin:0;font-size:16px;color:#4E3F2F;grid-column:1/-1">' + esc(t.farmersSoon) + '</p>';
     });
-    document.querySelectorAll('[data-side-filter] input').forEach(function (i) {
-      i.addEventListener('input', function () {
-        var f = i.value.trim().toLowerCase();
-        i.closest('[data-shop]').querySelectorAll('[data-shop-cats] [data-cat]').forEach(function (b) {
-          b.hidden = !!f && !!b.getAttribute('data-cat') && b.getAttribute('data-cat').toLowerCase().indexOf(f) < 0;
-        });
+  }
+  /* Festival gifts page: products in the shop's gift categories (a category name with "gift"). */
+  function renderGifts() {
+    document.querySelectorAll('[data-store-gifts]').forEach(function (box) {
+      var l = langOf(box), t = T[l], list = allGroups.filter(function (g) { return isGift(g.category); });
+      box.innerHTML = list.length ? list.map(function (g) { return card(g, l); }).join('')
+        : '<p style="margin:0;font-size:16px;color:#4E3F2F;grid-column:1/-1">' + esc(t.giftsSoon) + '</p>';
+    });
+  }
+
+  /* Header: Shop menu (computer) and the phone menu. */
+  function initHeader() {
+    function closeAll(except) {
+      document.querySelectorAll('[data-shop-toggle][aria-expanded=true],[data-menu-open][aria-expanded=true]').forEach(function (b) {
+        if (b === except) return;
+        b.setAttribute('aria-expanded', 'false');
+        var p = document.getElementById(b.getAttribute('aria-controls')); if (p) p.hidden = true;
       });
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-shop-toggle],[data-menu-open]');
+      if (b) {
+        var open = b.getAttribute('aria-expanded') !== 'true', p = document.getElementById(b.getAttribute('aria-controls'));
+        closeAll(b);
+        b.setAttribute('aria-expanded', String(open)); if (p) p.hidden = !open;
+        if (b.hasAttribute('data-menu-open')) b.setAttribute('aria-label', open ? (langOf(b) === 'te' ? 'మెనూ మూసివేయండి' : 'Close menu') : (langOf(b) === 'te' ? 'మెనూ' : 'Menu'));
+        return;
+      }
+      if (!e.target.closest('.sh-mega,.sh-mobile')) closeAll();
     });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
-      document.querySelectorAll('[data-shop]').forEach(function (box) { var sh = box.querySelector('[data-cat-sheet]'); if (sh && !sh.hidden) openSheet(box, false); });
+      var open = document.querySelector('[data-shop-toggle][aria-expanded=true],[data-menu-open][aria-expanded=true]');
+      if (open) { closeAll(); open.focus(); }
     });
-    renderShop();
   }
 
   /* Product page: its "Add to cart" adds the matching DATASYY product and shows its price. */
@@ -326,20 +416,6 @@
       buy.innerHTML = priceHtml(p, !!art.closest('[data-store-grid]')) + addButton(p, l);
       return;
     }
-    var co = e.target.closest('[data-cat-open],[data-cat-close]');
-    if (co) { openSheet(co.closest('[data-shop]'), co.hasAttribute('data-cat-open')); return; }
-    var cb = e.target.closest('[data-cat]');
-    if (cb) {
-      var box = cb.closest('[data-shop]');
-      shopState.cat = cb.getAttribute('data-cat');
-      try { history.replaceState(null, '', shopState.cat ? '?c=' + encodeURIComponent(shopState.cat) : location.pathname); } catch (er) { /* ignore */ }
-      var sh = box && box.querySelector('[data-cat-sheet]');
-      if (sh && !sh.hidden) openSheet(box, false);
-      renderShop();
-      var top = box && box.querySelector('[data-shop-top]');
-      if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView();
-      return;
-    }
     var a = e.target.closest('[data-add-id]');
     if (a) {
       e.preventDefault();
@@ -363,15 +439,16 @@
   showCount();
   var onCheckout = !!document.querySelector('[data-cart-list]');
   if (onCheckout) renderCheckout();
-  if (document.querySelector('[data-store-grid],[data-product-match],[data-cart-list],[data-shop]')) {
+  initHeader();
+  if (document.querySelector('[data-store-grid],[data-product-match],[data-cart-list],[data-shop],[data-shop-menu]')) {
     load().then(function (d) {
       settings = { delivery_charge: d.delivery_charge, min_order: d.min_order };
       renderGrids(d); renderProduct(d);
       if (document.querySelector('[data-shop]')) initShop();
       if (onCheckout) { refreshCartPrices(d); renderCheckout(); }
     }).catch(function () {
-      document.querySelectorAll('[data-store-grid],[data-shop-list]').forEach(function (g) {
-        var l = (g.getAttribute('data-store-grid') || (g.closest('[data-shop]') || g).getAttribute('data-shop')) === 'te' ? 'te' : 'en';
+      document.querySelectorAll('[data-store-grid],[data-shop-view],[data-store-farmers],[data-store-gifts]').forEach(function (g) {
+        var l = langOf(g);
         g.insertAdjacentHTML('beforebegin', '<p role="status" style="color:#8A3E12">' + T[l].loadFail + '</p>');
       });
     });
