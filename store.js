@@ -18,11 +18,13 @@
     en: { add: 'Add', added: 'Added', out: 'Out of stock', empty: 'Your basket is empty.', shop: 'See the products', remove: 'Remove',
       free: 'Free', cod: 'Cash or UPI on delivery', codHint: 'Pay at your door: cash or any UPI app', placing: 'Placing your order…',
       min: 'Minimum order', loadFail: 'Products could not be loaded. Please refresh, or order on WhatsApp.',
-      all: 'All', search: 'Search products', none: 'No products match. Try another word.', items: 'products', size: 'Size' },
+      all: 'All', search: 'Search products', none: 'No products match. Try another word.', items: 'products', size: 'Size',
+      allProducts: 'All products', category: 'Category', seeAll: 'See all', findCat: 'Find a category' },
     te: { add: 'జోడించండి', added: 'జోడించాం', out: 'స్టాక్ లేదు', empty: 'మీ బుట్ట ఖాళీగా ఉంది.', shop: 'ఉత్పత్తులు చూడండి', remove: 'తీసివేయండి',
       free: 'ఉచితం', cod: 'డెలివరీ సమయంలో నగదు లేదా UPI', codHint: 'ఇంటి దగ్గర చెల్లించండి: నగదు లేదా ఏదైనా UPI', placing: 'మీ ఆర్డర్ పంపుతున్నాం…',
       min: 'కనీస ఆర్డర్', loadFail: 'ఉత్పత్తులు లోడ్ కాలేదు. పేజీ రిఫ్రెష్ చేయండి లేదా వాట్సాప్‌లో ఆర్డర్ చేయండి.',
-      all: 'అన్నీ', search: 'ఉత్పత్తులు వెతకండి', none: 'ఏమీ దొరకలేదు. వేరే పదం ప్రయత్నించండి.', items: 'ఉత్పత్తులు', size: 'పరిమాణం' }
+      all: 'అన్నీ', search: 'ఉత్పత్తులు వెతకండి', none: 'ఏమీ దొరకలేదు. వేరే పదం ప్రయత్నించండి.', items: 'ఉత్పత్తులు', size: 'పరిమాణం',
+      allProducts: 'అన్ని ఉత్పత్తులు', category: 'విభాగం', seeAll: 'అన్నీ చూడండి', findCat: 'విభాగం వెతకండి' }
   };
   function lang() { return store('gp-lang') === 'te' ? 'te' : 'en'; }
   function rupees(n) { return '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
@@ -146,34 +148,56 @@
       '<div data-buy style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px">' + priceHtml(p, false) + addButton(p, l) + '</div>' +
       '</div></article>';
   }
-  var shopState = { cat: '', q: '' };
+  var shopState = { cat: '', q: '', cq: '' };
+  var ALL_LIMIT = 4;
+  function matches(g) {
+    var q = shopState.q.toLowerCase();
+    return !q || (g.name + ' ' + g.description + ' ' + g.category).toLowerCase().indexOf(q) >= 0;
+  }
+  function catRows(cats, counts, total, t, filter) {
+    var f = (filter || '').toLowerCase();
+    var rows = [{ c: '', label: t.allProducts, n: total }].concat(cats.map(function (c) { return { c: c, label: c, n: counts[c] || 0 }; }))
+      .filter(function (r) { return !f || !r.c || r.label.toLowerCase().indexOf(f) >= 0; });
+    return rows.map(function (r) {
+      var on = shopState.cat === r.c;
+      return '<button type="button" data-cat="' + esc(r.c) + '" aria-pressed="' + on + '" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;min-height:42px;padding:0 12px;border:0;border-radius:10px;cursor:pointer;text-align:left;font:' + (on ? 700 : 600) + ' 15px Mulish,\'Noto Sans Telugu\',sans-serif;background:' + (on ? '#B4531A;color:#fff' : 'transparent;color:#2A1F14') + (r.n ? '' : ';opacity:.5') + '">' +
+        '<span>' + esc(r.label) + '</span><span style="font-weight:600;font-size:13px;color:' + (on ? '#fff' : '#6B5A47') + '">' + r.n + '</span></button>';
+    }).join('');
+  }
   function renderShop() {
     document.querySelectorAll('[data-shop]').forEach(function (box) {
       var l = box.getAttribute('data-shop') === 'te' ? 'te' : 'en', t = T[l];
-      var cats = []; allGroups.forEach(function (g) { if (g.category && cats.indexOf(g.category) < 0) cats.push(g.category); });
-      var chips = box.querySelector('[data-shop-cats]');
-      if (chips) chips.innerHTML = [''].concat(cats).map(function (c) {
-        var on = shopState.cat === c;
-        return '<button type="button" data-cat="' + esc(c) + '" aria-pressed="' + on + '" style="flex:none;min-height:40px;padding:0 16px;border-radius:999px;cursor:pointer;font:700 14px Mulish,sans-serif;white-space:nowrap;border:1.5px solid ' + (on ? '#B4531A;background:#B4531A;color:#fff' : '#D8C6A8;background:#fff;color:#2A1F14') + '">' + esc(c || t.all) + '</button>';
-      }).join('');
-      var q = shopState.q.toLowerCase();
-      var shown = allGroups.filter(function (g) {
-        return (!shopState.cat || g.category === shopState.cat) && (!q || (g.name + ' ' + g.description + ' ' + g.category).toLowerCase().indexOf(q) >= 0);
+      var cats = [], counts = {}, total = 0;
+      allGroups.forEach(function (g) {
+        if (g.category && cats.indexOf(g.category) < 0) cats.push(g.category);
+        if (matches(g)) { counts[g.category] = (counts[g.category] || 0) + 1; total++; }
       });
-      var out = box.querySelector('[data-shop-list]'), html = '', cur = null;
-      shown.forEach(function (g) {
-        if (g.category !== cur) {
-          if (cur !== null) html += '</div></section>';
-          cur = g.category;
-          var n = shown.filter(function (x) { return x.category === cur; }).length;
-          html += '<section style="margin-top:28px"><h2 class="en" style="margin:0 0 12px;font-size:26px">' + esc(cur || t.all) + ' <span style="font:600 14px Mulish,sans-serif;color:#6B5A47">' + n + ' ' + t.items + '</span></h2>' +
-            '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">';
-        }
-        html += row(g, l);
+      box.querySelectorAll('[data-shop-cats]').forEach(function (el) { el.innerHTML = catRows(cats, counts, total, t, ''); });
+      box.querySelectorAll('[data-sheet-cats]').forEach(function (el) { el.innerHTML = catRows(cats, counts, total, t, shopState.cq); });
+      box.querySelectorAll('[data-side-filter]').forEach(function (el) { el.hidden = cats.length <= 20; });
+      box.querySelectorAll('[data-cat-label]').forEach(function (el) {
+        el.textContent = (shopState.cat ? t.category + ': ' + shopState.cat : t.allProducts) + ' (' + (shopState.cat ? counts[shopState.cat] || 0 : total) + ')';
       });
-      if (cur !== null) html += '</div></section>';
-      out.innerHTML = shown.length ? html : '<p role="status" style="margin:28px 0;color:#4E3F2F">' + t.none + '</p>';
+      var shown = allGroups.filter(function (g) { return (!shopState.cat || g.category === shopState.cat) && matches(g); });
+      var limit = !shopState.cat && !shopState.q;
+      var out = box.querySelector('[data-shop-list]'), html = '', order = [], by = {};
+      shown.forEach(function (g) { if (!by[g.category]) { by[g.category] = []; order.push(g.category); } by[g.category].push(g); });
+      order.forEach(function (c) {
+        var list = by[c], more = limit && list.length > ALL_LIMIT;
+        html += '<section style="margin:0 0 32px"><div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 12px">' +
+          '<h2 class="en" style="margin:0;font-size:26px">' + esc(c || t.allProducts) + ' <span style="font:600 14px Mulish,sans-serif;color:#6B5A47">' + list.length + ' ' + t.items + '</span></h2>' +
+          (more ? '<button type="button" data-cat="' + esc(c) + '" style="background:none;border:0;padding:8px 0;cursor:pointer;color:#B4531A;font:700 15px Mulish,sans-serif">' + t.seeAll + ' ' + list.length + ' →</button>' : '') + '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">' +
+          (more ? list.slice(0, ALL_LIMIT) : list).map(function (g) { return row(g, l); }).join('') + '</div></section>';
+      });
+      out.innerHTML = shown.length ? html : '<p role="status" style="margin:12px 0;color:#4E3F2F">' + t.none + '</p>';
     });
+  }
+  function openSheet(box, open) {
+    var sh = box.querySelector('[data-cat-sheet]'); if (!sh) return;
+    sh.hidden = !open; document.documentElement.style.overflow = open ? 'hidden' : '';
+    if (open) { shopState.cq = ''; var f = sh.querySelector('[data-cat-filter]'); if (f) { f.value = ''; } renderShop(); if (f) f.focus(); }
+    else { var b = box.querySelector('[data-cat-open]'); if (b) b.focus(); }
   }
   function initShop() {
     var c = new URLSearchParams(location.search).get('c');
@@ -184,6 +208,25 @@
         document.querySelectorAll('[data-shop-search]').forEach(function (o) { if (o !== i) o.value = i.value; });
         renderShop();
       });
+    });
+    document.querySelectorAll('[data-cat-filter]').forEach(function (i) {
+      i.addEventListener('input', function () {
+        shopState.cq = i.value.trim();
+        var box = i.closest('[data-shop]'), t = T[box.getAttribute('data-shop') === 'te' ? 'te' : 'en'];
+        renderShop(); i.focus();
+      });
+    });
+    document.querySelectorAll('[data-side-filter] input').forEach(function (i) {
+      i.addEventListener('input', function () {
+        var f = i.value.trim().toLowerCase();
+        i.closest('[data-shop]').querySelectorAll('[data-shop-cats] [data-cat]').forEach(function (b) {
+          b.hidden = !!f && !!b.getAttribute('data-cat') && b.getAttribute('data-cat').toLowerCase().indexOf(f) < 0;
+        });
+      });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      document.querySelectorAll('[data-shop]').forEach(function (box) { var sh = box.querySelector('[data-cat-sheet]'); if (sh && !sh.hidden) openSheet(box, false); });
     });
     renderShop();
   }
@@ -280,11 +323,18 @@
       buy.innerHTML = priceHtml(p, !!art.closest('[data-store-grid]')) + addButton(p, l);
       return;
     }
+    var co = e.target.closest('[data-cat-open],[data-cat-close]');
+    if (co) { openSheet(co.closest('[data-shop]'), co.hasAttribute('data-cat-open')); return; }
     var cb = e.target.closest('[data-cat]');
     if (cb) {
+      var box = cb.closest('[data-shop]');
       shopState.cat = cb.getAttribute('data-cat');
       try { history.replaceState(null, '', shopState.cat ? '?c=' + encodeURIComponent(shopState.cat) : location.pathname); } catch (er) { /* ignore */ }
+      var sh = box && box.querySelector('[data-cat-sheet]');
+      if (sh && !sh.hidden) openSheet(box, false);
       renderShop();
+      var top = box && box.querySelector('[data-shop-top]');
+      if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView();
       return;
     }
     var a = e.target.closest('[data-add-id]');
